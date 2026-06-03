@@ -1,0 +1,408 @@
+{
+  "metadata": {
+    "source": "The Odyssey by Homer (Project Gutenberg #1727)",
+    "purpose": "Evaluate GraphRAG (Neo4j graph traversal + vector) vs Baseline RAG (vector-only) retrieval quality",
+    "scoring": {
+      "method": "absolute scoring against ground truth (not relative A/B)",
+      "dimensions": ["relevance (0-3)", "completeness (0-3)", "faithfulness (0-3)"],
+      "max_per_question": 9,
+      "judge_model": "gpt-4o-mini"
+    }
+  },
+
+  "questions": [
+
+    {
+      "id": "Q01",
+      "category": "single_hop",
+      "expected_advantage": "neutral",
+      "question": "What does Odysseus tell the Cyclops his name is?",
+      "why": "Single contained fact in one chunk. Both systems should retrieve it equally well.",
+      "ground_truth": {
+        "answer": "Odysseus tells Polyphemus that his name is 'Nobody' (or 'Outis' in Greek). This deception means that when the blinded Cyclops cries out for help and says 'Nobody is hurting me', the other Cyclopes assume nothing is wrong and do not come to his aid.",
+        "key_facts": [
+          "The false name given is 'Nobody' (Outis/Noman)",
+          "The deception prevents other Cyclopes from helping Polyphemus after blinding",
+          "Polyphemus cries 'Nobody is killing me' and neighbors interpret this as no emergency"
+        ]
+      }
+    },
+
+    {
+      "id": "Q02",
+      "category": "single_hop",
+      "expected_advantage": "neutral",
+      "question": "What gift does Aeolus give Odysseus when he leaves the island?",
+      "why": "Single event, single location in the text. Tests basic retrieval precision.",
+      "ground_truth": {
+        "answer": "Aeolus, the keeper of the winds, gives Odysseus a bag made of ox-hide containing all the storm winds, leaving only the West Wind (Zephyr) blowing to carry the ships toward Ithaca. However, while Odysseus sleeps near Ithaca, his suspicious crew opens the bag thinking it contains treasure. The winds escape, blow the ships all the way back to Aeolus's island, who then refuses to help again.",
+        "key_facts": [
+          "The gift is a bag (made of ox-hide) containing all the storm/adverse winds",
+          "Only the West Wind was left free to carry them home",
+          "The crew opens the bag while Odysseus sleeps, believing it contains gold or treasure",
+          "The released winds blow them back to Aeolus, who refuses to help a second time"
+        ]
+      }
+    },
+
+    {
+      "id": "Q03",
+      "category": "single_hop",
+      "expected_advantage": "neutral",
+      "question": "How many years does Odysseus spend on Calypso's island?",
+      "why": "Single numeric fact. Baseline cosine similarity should handle this fine.",
+      "ground_truth": {
+        "answer": "Odysseus spends seven years on Calypso's island of Ogygia. Calypso, a nymph, falls in love with him and keeps him against his will, offering him immortality if he stays. He is eventually freed only when Zeus sends Hermes to order Calypso to release him.",
+        "key_facts": [
+          "Seven years on Ogygia",
+          "Calypso offers immortality in exchange for staying",
+          "Odysseus is released by order of Zeus, conveyed by Hermes",
+          "He is kept against his will despite Calypso's love"
+        ]
+      }
+    },
+
+    {
+      "id": "Q04",
+      "category": "multi_hop",
+      "expected_advantage": "graphrag",
+      "question": "Trace the sequence of islands and locations Odysseus visits from leaving Troy to arriving in Ithaca.",
+      "why": "Requires stitching events across the entire text in order. NEXT-chain traversal recovers narrative order; baseline top-k may return chunks out of sequence.",
+      "ground_truth": {
+        "answer": "After Troy: (1) Ismarus (land of the Cicones) — raids the city, loses men in counter-attack. (2) Land of the Lotus-Eaters — men eat lotus and lose desire to go home. (3) Island of the Cyclopes — Polyphemus encounter, blinded. (4) Island of Aeolus — receives the bag of winds; blown back after crew opens bag; Aeolus refuses second help. (5) Land of the Laestrygonians — giant cannibals destroy all ships except one. (6) Aeaea — Circe's island; men turned to pigs and back; stay one year. (7) The Underworld (Erebus) — consults Tiresias and the dead. (8) Back to Aeaea briefly for Elpenor's burial rites. (9) Past the Sirens — Odysseus tied to mast. (10) Scylla and Charybdis — loses six men to Scylla. (11) Thrinacia — island of Helios's cattle; men slaughter cattle; ships destroyed by Zeus; all men die. (12) Ogygia — Calypso's island; seven years. (13) Scheria — Phaeacian island; King Alcinous sends him home by ship. (14) Ithaca.",
+        "key_facts": [
+          "Ismarus / Cicones — first stop after Troy",
+          "Land of the Lotus-Eaters",
+          "Island of the Cyclopes (Polyphemus)",
+          "Island of Aeolus (bag of winds)",
+          "Land of the Laestrygonians (all ships but one destroyed)",
+          "Aeaea — Circe's island (one year stay)",
+          "The Underworld / Erebus",
+          "Past the Sirens",
+          "Scylla and Charybdis",
+          "Thrinacia — Helios's cattle island (all remaining men die here)",
+          "Ogygia — Calypso's island (7 years)",
+          "Scheria — Phaeacians",
+          "Ithaca"
+        ]
+      }
+    },
+
+    {
+      "id": "Q05",
+      "category": "multi_hop",
+      "expected_advantage": "graphrag",
+      "question": "How does the blinding of the Cyclops directly cause Poseidon to persecute Odysseus throughout the journey?",
+      "why": "Cause in one chunk (Book 9), divine consequence referenced across many later chunks. Graph traversal links the causal chain; vector similarity alone may miss the bridge.",
+      "ground_truth": {
+        "answer": "Polyphemus is the son of Poseidon. After being blinded by Odysseus, Polyphemus prays to his father Poseidon to curse Odysseus: either to prevent him from reaching home, or if fated to return, to arrive late, alone, on a foreign ship, and to find trouble in his house. Poseidon grants this prayer and becomes Odysseus's primary divine antagonist throughout the epic — wrecking his raft when he leaves Calypso, causing storms, and delaying his return for ten years. This is why Athena must advocate for Odysseus in the councils of the gods rather than acting freely.",
+        "key_facts": [
+          "Polyphemus is Poseidon's son",
+          "Odysseus reveals his true name out of pride after escaping — this is what allows the curse to be directed at him by name",
+          "Polyphemus prays to Poseidon to curse Odysseus specifically",
+          "The curse: arrive home late, alone, on a foreign ship, find trouble at home",
+          "Poseidon wrecks Odysseus's raft when he leaves Calypso (Book 5)",
+          "Poseidon's enmity is why Athena advocates for Odysseus at divine councils"
+        ]
+      }
+    },
+
+    {
+      "id": "Q06",
+      "category": "multi_hop",
+      "expected_advantage": "graphrag",
+      "question": "What events happen between Odysseus leaving Circe's island and arriving at the land of the dead?",
+      "why": "Spans consecutive chunks between two anchor points. NEXT-chain traversal between these two anchors recovers intermediate steps.",
+      "ground_truth": {
+        "answer": "Circe instructs Odysseus to sail to the edge of the world, to the land of the Cimmerians shrouded in mist, where the rivers of the underworld meet. Before departing, the crew member Elpenor falls from Circe's roof (having drunk too much wine and forgotten he was sleeping there) and dies. Odysseus does not notice until he meets Elpenor's shade in the underworld. The crew then sails north to the edge of Oceanus, beaches the ship, and follows Circe's ritual instructions — digging a pit, pouring libations of milk, honey, wine and water, and sacrificing black sheep — to summon the dead. There is no significant intermediate island; the transition is direct from Aeaea to Erebus.",
+        "key_facts": [
+          "Circe gives Odysseus instructions for the underworld ritual",
+          "Elpenor falls from Circe's roof and dies just before departure — Odysseus does not know yet",
+          "The crew sails north to the edge of Oceanus / land of the Cimmerians",
+          "They dig a pit and perform blood libations with black sheep to summon the shades",
+          "Elpenor's shade is the first ghost Odysseus encounters, before Tiresias"
+        ]
+      }
+    },
+
+    {
+      "id": "Q07",
+      "category": "multi_hop",
+      "expected_advantage": "graphrag",
+      "question": "How does the prophecy Tiresias gives in the underworld come true later in the story?",
+      "why": "Prophecy in Book 11, fulfillment scattered across Books 12–24. Requires connecting distant chunks.",
+      "ground_truth": {
+        "answer": "Tiresias prophesies in Book 11: (1) Do not harm Helios's cattle on Thrinacia — this comes true when the crew disobeys and eats the cattle, causing Zeus to destroy the ship and kill all remaining men. (2) Odysseus will return home alone, on a foreign ship, after much suffering — fulfilled when the Phaeacians transport him to Ithaca alone. (3) He will find arrogant men consuming his goods and courting his wife — the suitors. (4) He must kill the suitors — fulfilled in Book 22. (5) After killing the suitors, he must travel inland carrying an oar until he reaches a people who know nothing of the sea, plant the oar, and make sacrifice to Poseidon to appease him — this journey is foretold but not shown to be completed in the text. (6) Death will come to him from the sea in peaceful old age.",
+        "key_facts": [
+          "Warning about Helios's cattle — fulfilled by crew's transgression and Zeus's thunderbolt destroying the ship",
+          "Return alone on a foreign ship — fulfilled via Phaeacians",
+          "Find suitors consuming his household — fulfilled on arrival in Ithaca",
+          "Must kill the suitors — fulfilled Book 22",
+          "Must make a journey inland with an oar and sacrifice to Poseidon to end his enmity",
+          "Death will come peacefully from the sea in old age"
+        ]
+      }
+    },
+
+    {
+      "id": "Q08",
+      "category": "aggregation",
+      "expected_advantage": "graphrag",
+      "question": "How many of Odysseus's men survive the entire journey home to Ithaca?",
+      "why": "Deaths are distributed across many episodes. Graph aggregation over the full text beats top-k similarity retrieval.",
+      "ground_truth": {
+        "answer": "None. Every single one of Odysseus's men dies before reaching Ithaca. He arrives home completely alone. The main causes of death: some men killed by the Cicones at Ismarus; men lost to the Cyclops Polyphemus (eaten); all ships except one and their crews destroyed by the Laestrygonian giants; several men eaten by Scylla passing between Scylla and Charybdis; and finally all remaining men are killed when Zeus strikes their ship with a thunderbolt after they slaughter Helios's sacred cattle on Thrinacia. Odysseus alone survives, washing ashore on Calypso's island.",
+        "key_facts": [
+          "Zero survivors — Odysseus arrives in Ithaca completely alone",
+          "Some killed by Cicones at Ismarus",
+          "Several eaten by Polyphemus the Cyclops",
+          "Nearly all other ships and crews destroyed by the Laestrygonians",
+          "Six men eaten by Scylla",
+          "All remaining men killed by Zeus's thunderbolt after eating Helios's cattle",
+          "The eating of Helios's cattle is the final cause of total destruction"
+        ]
+      }
+    },
+
+    {
+      "id": "Q09",
+      "category": "aggregation",
+      "expected_advantage": "graphrag",
+      "question": "List every god or goddess who directly intervenes in Odysseus's journey and describe each intervention.",
+      "why": "Divine interventions are distributed across the whole text. Top-k retrieval will miss many.",
+      "ground_truth": {
+        "answer": "Athena: primary protector — advocates for Odysseus at divine councils, disguises him as a beggar in Ithaca, guides Telemachus, helps in the battle against the suitors, and ultimately enforces peace. Poseidon: primary antagonist — wrecks Odysseus's raft after he leaves Calypso, sends storms throughout the journey in revenge for Polyphemus. Zeus: sends Hermes to order Calypso to release Odysseus; later destroys Odysseus's ship with a thunderbolt to punish the crew for eating Helios's cattle. Hermes: appears to Odysseus on Circe's island with the herb moly to protect him from her magic; carries Zeus's order to Calypso. Circe (minor goddess/witch): transforms men into pigs, then reverses it; gives Odysseus crucial navigation instructions. Calypso (nymph): detains Odysseus for seven years; ultimately helps him build a raft and departs. Ino/Leucothea: sea nymph who gives Odysseus her veil to survive Poseidon's storm in Book 5. Aeolus (god of winds): gives the bag of winds. Helios (sun god): demands Zeus punish the men who slaughtered his cattle.",
+        "key_facts": [
+          "Athena — advocate at divine councils, disguises Odysseus, guides Telemachus, helps in suitor battle",
+          "Poseidon — wrecks raft, sends storms, primary antagonist",
+          "Zeus — orders Calypso to release Odysseus via Hermes; destroys ship with thunderbolt",
+          "Hermes — delivers moly herb to Odysseus on Circe's island; carries Zeus's order to Calypso",
+          "Circe — transforms men, reverses it, gives navigation advice",
+          "Calypso — detains 7 years, helps build raft",
+          "Ino/Leucothea — gives veil to survive Poseidon's storm (Book 5)",
+          "Aeolus — provides bag of winds",
+          "Helios — demands punishment for crew eating his cattle"
+        ]
+      }
+    },
+
+    {
+      "id": "Q10",
+      "category": "aggregation",
+      "expected_advantage": "graphrag",
+      "question": "How many suitors are there in total, and which ones are named in the text?",
+      "why": "The count and names are scattered across many books. Exhaustive list requires full-text coverage.",
+      "ground_truth": {
+        "answer": "There are 108 suitors in total (some sources say 108, drawn from Ithaca and surrounding islands). The most prominently named are: Antinous (the ringleader and most arrogant, killed first by Odysseus's arrow through the throat), Eurymachus (second most prominent, killed second), Amphinomus (the most decent suitor, warned by Odysseus but still killed), Ctesippus (throws an ox hoof at Odysseus disguised as beggar), Leodes (the suitors' sacrificial priest, pleads for mercy, killed), Agelaus (leads the suitors in the final battle), and Euryades. Antinous and Eurymachus are the two lead antagonists throughout.",
+        "key_facts": [
+          "108 suitors total",
+          "Suitors come from Ithaca and neighboring islands",
+          "Antinous — ringleader, killed first (arrow through throat)",
+          "Eurymachus — second leader, killed second",
+          "Amphinomus — described as the most decent suitor",
+          "Ctesippus — throws ox hoof at disguised Odysseus",
+          "Leodes — the suitors' priest, begs for mercy, killed",
+          "Agelaus — leads suitors in the final battle"
+        ]
+      }
+    },
+
+    {
+      "id": "Q11",
+      "category": "aggregation",
+      "expected_advantage": "graphrag",
+      "question": "What are all the different disguises or forms that Athena takes throughout the story?",
+      "why": "Athena appears in many forms across many books. Aggregating all instances favors graph traversal over top-k.",
+      "ground_truth": {
+        "answer": "Athena takes multiple disguises throughout the epic: (1) Mentes — a Taphian sea-captain and old friend of Odysseus, in which form she visits Telemachus in Book 1 to urge him to seek news of his father. (2) Mentor — an old Ithacan friend of Odysseus and Telemachus's guardian, used repeatedly to guide Telemachus on his journey to Pylos and Sparta; also appears as Mentor during the battle with the suitors to encourage Odysseus. (3) A young girl — she appears to Odysseus in Ithaca as a young shepherd girl to give him directions. (4) A tall and beautiful woman — her true divine form glimpsed by Odysseus. (5) She also manipulates appearances without disguise: she makes Odysseus look older/younger, causes Penelope to appear more beautiful to the suitors, and disguises Odysseus as a ragged beggar by aging him and making him unrecognizable.",
+        "key_facts": [
+          "Mentes the Taphian captain — Book 1, visits Telemachus",
+          "Mentor — guides Telemachus to Pylos/Sparta; encourages Odysseus in battle",
+          "Young shepherd girl — directs Odysseus in Ithaca on his return",
+          "Manipulates Odysseus's appearance — ages him into a beggar",
+          "Makes Penelope appear more beautiful to the suitors",
+          "Appears to Odysseus in her divine form at key moments"
+        ]
+      }
+    },
+
+    {
+      "id": "Q12",
+      "category": "character_arc",
+      "expected_advantage": "graphrag",
+      "question": "How does Telemachus change from the beginning to the end of the story?",
+      "why": "Character development spans Books 1–24. Requires connecting early and late chunks.",
+      "ground_truth": {
+        "answer": "At the start (Books 1–4, the Telemachy), Telemachus is a passive, ineffectual boy — he cannot eject the suitors, lacks authority in his own home, and doubts whether Odysseus is even his father. He is so unthreatening that the suitors initially dismiss him. Athena (as Mentes) spurs him to act: he calls the first assembly in years, demands the suitors leave, and sets off on his own voyage to Pylos and Sparta to seek news of Odysseus. This journey marks his transition to manhood. He gains confidence, learns to speak in assemblies, and earns respect from Nestor and Menelaus. By the end, he returns home, joins his father's plot against the suitors, fights alongside Odysseus in the battle, and publicly asserts his authority. The suitors themselves note that by Book 4 he has become a real threat who must be killed before he reaches full manhood.",
+        "key_facts": [
+          "Begins passive and doubtful of his own parentage",
+          "Cannot control the suitors or his own household initially",
+          "Athena as Mentes catalyzes his first independent action",
+          "Calls the first assembly in nearly 20 years — his first act of authority",
+          "Travels to Pylos and Sparta — symbolic journey to manhood",
+          "Suitors decide he must be killed once he starts asserting himself",
+          "Returns home and actively conspires with Odysseus",
+          "Fights in the slaughter of the suitors"
+        ]
+      }
+    },
+
+    {
+      "id": "Q13",
+      "category": "character_arc",
+      "expected_advantage": "graphrag",
+      "question": "How does Penelope demonstrate loyalty to Odysseus throughout the poem, and what specific methods of delay does she use?",
+      "why": "Penelope's tactics are distributed across many books. Requires a global view of her arc.",
+      "ground_truth": {
+        "answer": "Penelope demonstrates loyalty through sustained resistance over nearly twenty years. Her primary delay tactic is the shroud: she tells the suitors she will choose a husband once she finishes weaving a burial shroud for Odysseus's father Laertes — but each night she secretly unravels her day's weaving, prolonging the task for three years until a traitorous maidservant exposes the scheme. She also delays through emotional manipulation of individual suitors, extracting gifts from them while stringing them along. Her final delay is the bow contest: she promises to marry whoever can string Odysseus's great bow and shoot an arrow through twelve axe-heads — a task she knows only Odysseus can accomplish. She also tests the disguised beggar (Odysseus) with careful questions. Even after the suitors are slain, she tests Odysseus's identity with the trick of the immovable bed before accepting him.",
+        "key_facts": [
+          "Weaving and unweaving the shroud for Laertes for three years",
+          "Maidservant betrays the shroud trick to the suitors",
+          "Extracts gifts from suitors while stringing them along",
+          "The bow contest — stringing Odysseus's bow and shooting through 12 axe-heads",
+          "Tests the disguised beggar/Odysseus with careful questions",
+          "Final test: tells servants to move the immovable bed — Odysseus's knowledge of the bed's secret proves his identity"
+        ]
+      }
+    },
+
+    {
+      "id": "Q14",
+      "category": "character_arc",
+      "expected_advantage": "graphrag",
+      "question": "What is Odysseus's relationship with the truth? Give specific examples of when he lies and when he is honest.",
+      "why": "Examples of deception and honesty are scattered everywhere. Complete answer requires broad coverage.",
+      "ground_truth": {
+        "answer": "Odysseus is defined by cunning (mētis) rather than straightforward valor, and deception is one of his primary tools. Major lies: tells Polyphemus his name is 'Nobody' (functional deception for survival); boastfully reveals his true name to the blinded Cyclops (an act of pride, not honesty — and it enables the curse); tells multiple false 'Cretan tales' in Ithaca — elaborate fake backstories he gives to Eumaeus, Antinous, Penelope, and even his father Laertes; disguises himself as a beggar throughout Books 13–22. Moments of honesty: his detailed account to the Phaeacians of all his wanderings (Books 9–12) is generally considered truthful within the poem; he reveals himself truthfully to Telemachus when they reunite; he identifies himself at the climactic moment of the bow contest. The poem treats his deceptiveness as a heroic virtue (mētis / cunning) rather than a moral flaw.",
+        "key_facts": [
+          "Tells Polyphemus his name is 'Nobody' — survival deception",
+          "Boastfully reveals true name to blinded Cyclops — pride overcoming caution",
+          "Multiple 'Cretan tales' — false backstories told to Eumaeus, Penelope, Antinous, Laertes",
+          "Disguises himself as a beggar throughout Books 13–22",
+          "His account to the Phaeacians (Books 9–12) is treated as truthful",
+          "Reveals himself honestly to Telemachus on reunion",
+          "Deception framed as heroic mētis (cunning), not a moral failure"
+        ]
+      }
+    },
+
+    {
+      "id": "Q15",
+      "category": "comparison",
+      "expected_advantage": "graphrag",
+      "question": "Compare how Odysseus is treated by Circe versus Calypso — what do the encounters have in common and how do they differ?",
+      "why": "Two episodes in separate parts of the text. Graph anchors on both and retrieves surrounding context for each.",
+      "ground_truth": {
+        "answer": "Similarities: both are powerful divine or semi-divine women who become lovers with Odysseus and detain him from returning home; both provide shelter, food, and comfort; both ultimately help him continue his journey when required. Differences: Circe is a witch who initially turns Odysseus's men into pigs and tries to render him powerless — he overcomes her through the herb moly provided by Hermes and his own resistance, after which she becomes a willing helper. His stay with Circe lasts one year and ends by Odysseus's own request; she provides vital navigation advice for the rest of the journey, including instructions for visiting the underworld. Calypso, by contrast, is a nymph who genuinely loves Odysseus and offers immortality; she keeps him not through force but through seduction and his inability to leave an island. He spends seven years with her, spending his days weeping on the shore longing for home, and leaves only when ordered by Zeus via Hermes. Circe's episode is one of contest and resolution; Calypso's is one of longing and captivity.",
+        "key_facts": [
+          "Both are divine/semi-divine women who become lovers and detain Odysseus",
+          "Circe initially hostile — turns men to pigs; Calypso initially welcoming",
+          "Odysseus overcomes Circe via moly herb from Hermes; no such contest with Calypso",
+          "Circe stay: one year, ends by Odysseus's request",
+          "Calypso stay: seven years, ends only by Zeus's order",
+          "Circe offers navigation advice including underworld instructions",
+          "Calypso offers immortality",
+          "Odysseus weeps daily on Calypso's shore longing for home"
+        ]
+      }
+    },
+
+    {
+      "id": "Q16",
+      "category": "comparison",
+      "expected_advantage": "graphrag",
+      "question": "Compare the faithful servants with the unfaithful ones in the story. Who are they and what differentiates their choices?",
+      "why": "Both groups are mentioned across multiple books. Aggregating relevant chunks favors graph retrieval.",
+      "ground_truth": {
+        "answer": "Faithful servants: Eumaeus (the swineherd) — remains loyal to Odysseus for twenty years, treats the disguised beggar with genuine hospitality, is the first person Odysseus reveals himself to; Eurycleia (nurse) — recognizes Odysseus by his scar while washing his feet, keeps his secret as instructed; Philoetius (cowherd) — joins Odysseus in the battle against the suitors and helps lock the doors. Unfaithful servants: Melanthius (goatherd) — mocks and kicks the disguised Odysseus, brings extra weapons to the suitors during the battle, is captured and mutilated/killed; Melantho and other maidservants — sleep with the suitors and are contemptuous of the beggar; after the battle Odysseus has these maidservants hang them. The key differentiator is loyalty rooted in genuine attachment to Odysseus's household versus opportunistic alignment with power (the suitors who currently dominate the palace).",
+        "key_facts": [
+          "Eumaeus (swineherd) — faithful, first person Odysseus reveals himself to",
+          "Eurycleia (nurse) — recognizes Odysseus by scar, keeps secret",
+          "Philoetius (cowherd) — fights alongside Odysseus",
+          "Melanthius (goatherd) — unfaithful, mocks Odysseus, brings weapons to suitors, mutilated and killed",
+          "Melantho and maidservants — sleep with suitors, contemptuous; hanged after the battle",
+          "Differentiator: genuine loyalty to household vs opportunistic alignment with the powerful suitors"
+        ]
+      }
+    },
+
+    {
+      "id": "Q17",
+      "category": "thematic",
+      "expected_advantage": "graphrag",
+      "question": "What does the poem say about the consequences of hubris? Cite specific episodes.",
+      "why": "Hubris examples are spread across the whole poem. Synthesizing them requires broad recall.",
+      "ground_truth": {
+        "answer": "Hubris — arrogant overreach that invites divine punishment — is a central theme. Key episodes: (1) Odysseus himself: after blinding the Cyclops, he boastfully shouts his real name against his men's warnings, enabling Poseidon's curse — his pride directly prolongs his suffering for ten years. (2) The crew on Thrinacia: despite Odysseus's explicit warnings from Tiresias and Circe, the men slaughter Helios's sacred cattle out of hunger and arrogance; Zeus destroys them all with a thunderbolt. (3) The suitors: they consume Odysseus's estate for years, abuse his household, mock suppliants, and plot to murder Telemachus — the poem treats their massacre by Odysseus as divine justice; Athena's involvement frames it as righteous punishment. (4) Ajax the Lesser (mentioned in passing): raped Cassandra in Athena's temple during the fall of Troy; Athena punished the entire Greek fleet returning home. (5) Aegisthus: warned by Hermes not to court Clytemnestra or kill Agamemnon, he does so anyway and is killed by Orestes — Zeus uses this as an opening example in Book 1 of humans bringing suffering on themselves.",
+        "key_facts": [
+          "Odysseus shouts his name to Polyphemus out of pride — enables Poseidon's curse",
+          "Crew eats Helios's cattle despite explicit divine warnings — destroyed by Zeus",
+          "The suitors' arrogant consumption of Odysseus's estate leads to their massacre",
+          "Zeus's speech in Book 1: Aegisthus as exemplar of humans choosing ruin against divine warning",
+          "Hubris consistently portrayed as the mechanism by which mortals bring divine punishment on themselves"
+        ]
+      }
+    },
+
+    {
+      "id": "Q18",
+      "category": "thematic",
+      "expected_advantage": "graphrag",
+      "question": "How does the theme of hospitality (xenia) operate as a moral code in the Odyssey? Give at least four specific examples.",
+      "why": "Xenia appears in nearly every book. Requiring 4+ examples exposes top-k recall limits.",
+      "ground_truth": {
+        "answer": "Xenia (guest-friendship) is the foundational moral code of the Odyssey — Zeus Xenios protects guests, and violations invite divine retribution. Positive examples of xenia: (1) The Phaeacians under King Alcinous — model hospitality: feast Odysseus, listen to his story, load him with gifts, and provide a ship home. (2) King Nestor and King Menelaus — receive Telemachus generously, feed him before asking his business, share information. (3) Eumaeus the swineherd — immediately offers the disguised beggar food and shelter, demonstrating xenia even in poverty. (4) Circe (after the initial hostility) — provides shelter, food, and guidance. Negative violations of xenia: (5) The suitors — the most sustained violation; they consume their host's food and goods, abuse his household, never bring gifts, and plot to kill his son — the polar opposite of the guest's duties. (6) The Cyclops Polyphemus — explicitly rejects xenia; when Odysseus invokes Zeus's protection of guests, Polyphemus scoffs that the Cyclopes don't fear Zeus. His punishment (blinding) can be read as divine retribution for this violation. (7) The Laestrygonians — cannibalize Odysseus's men rather than feed them. The poem consistently shows proper xenia enabling Odysseus's journey and its violation causing disasters.",
+        "key_facts": [
+          "Phaeacians — exemplary hosts, provide ship and gifts",
+          "Nestor and Menelaus — proper hospitality to Telemachus",
+          "Eumaeus — hospitality in poverty, feeds the disguised beggar",
+          "Suitors — sustained violation: consume host's goods, bring no gifts, plot murder",
+          "Polyphemus — explicitly rejects Zeus Xenios, receives divine punishment (blinding)",
+          "Laestrygonians — cannibalize guests instead of hosting them",
+          "Zeus Xenios — divine protector of guest-friendship; violations invite retribution"
+        ]
+      }
+    },
+
+    {
+      "id": "Q19",
+      "category": "negation_and_absence",
+      "expected_advantage": "graphrag",
+      "question": "Which of Odysseus's men does he fail to save, and what was each man's cause of death?",
+      "why": "Deaths are distributed throughout. Complete enumeration requires full coverage; top-k will miss deaths not semantically similar to the query.",
+      "ground_truth": {
+        "answer": "All of Odysseus's men die. Key named deaths and causes: Elpenor — falls off Circe's roof drunk before they leave Aeaea; Odysseus does not know until meeting his shade in the underworld. Six unnamed men — devoured by Polyphemus (two per meal, three meals). All crews of the other eleven ships — destroyed by the Laestrygonian giants who hurl boulders and spear the men like fish. Six men — eaten by Scylla (one per head, six heads) as they pass the straits. All remaining men — killed when Zeus strikes their ship with a thunderbolt after they slaughter Helios's cattle on Thrinacia; the survivors cling to wreckage and are sucked into Charybdis; Odysseus alone survives on the ship's keel, drifting to Calypso's island. There are also casualties at Ismarus (the Cicones) though the exact number is not specified.",
+        "key_facts": [
+          "Elpenor — falls from Circe's roof drunk, neck broken; Odysseus unaware until Hades",
+          "Multiple men eaten by Polyphemus (two at a time)",
+          "All eleven other ship crews destroyed by the Laestrygonians",
+          "Six men eaten by Scylla (one per head)",
+          "All remaining men killed by Zeus's thunderbolt after eating Helios's cattle",
+          "Survivors of the thunderbolt sucked into Charybdis",
+          "Odysseus alone survives, washes up on Calypso's island",
+          "Some men also lost at Ismarus to the Cicones counterattack"
+        ]
+      }
+    },
+
+    {
+      "id": "Q20",
+      "category": "negation_and_absence",
+      "expected_advantage": "neutral",
+      "question": "Does Odysseus ever directly fight Poseidon? What is the nature of Poseidon's opposition?",
+      "why": "Tests whether the system correctly answers 'no direct fight' while accurately characterizing indirect opposition. Hallucination risk.",
+      "ground_truth": {
+        "answer": "No. Odysseus never directly confronts or fights Poseidon. As a mortal, direct combat with an Olympian god is impossible. Poseidon's opposition is entirely indirect and environmental: he sends storms to wreck Odysseus's ships, raises waves to smash his raft after leaving Calypso's island (Book 5), and generally delays his journey through weather and divine interference. Poseidon also works through his divine authority — he cannot kill Odysseus outright because the Fates have decreed Odysseus will return home, but he can make the journey as long and painful as possible. Odysseus's only 'response' to Poseidon's enmity is to endure it; he cannot fight back against the god of the sea. The conflict is only resolved at the end when Tiresias's prophecy requires Odysseus to make a journey inland and sacrifice to Poseidon to finally appease him.",
+        "key_facts": [
+          "No direct combat between Odysseus and Poseidon ever occurs",
+          "Poseidon opposes through storms, wrecked ships, and delayed winds",
+          "Most dramatic act: wrecks Odysseus's raft with a storm in Book 5",
+          "Poseidon cannot kill Odysseus because the Fates decree his return",
+          "Opposition is divine and environmental, not personal combat",
+          "Resolution requires Odysseus to journey inland and sacrifice to Poseidon (Tiresias's prophecy)"
+        ]
+      }
+    }
+
+  ]
+}
